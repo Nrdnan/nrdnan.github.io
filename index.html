@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Стрессовые нагрузки педагога — интеллект-карта</title>
+<style>
+  :root{
+    --bg:#F6F2EA; --ink:#1F2933; --ink-soft:#3B4652; --muted:#6E7A86;
+    --line:#DFD6C7; --card:#FFFFFF; --panel:#FFFDF9;
+    --shadow:0 18px 50px rgba(31,41,51,.16);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;overflow:hidden;
+  }
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+
+  /* top bar */
+  .topbar{
+    position:fixed;inset:0 0 auto 0;height:64px;z-index:30;
+    display:flex;align-items:center;gap:16px;padding:0 20px;
+    background:rgba(246,242,234,.88);backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:0}
+  .brand b{font-size:14.5px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand span{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tools{display:flex;align-items:center;gap:8px}
+  .search{position:relative;display:flex;align-items:center}
+  .search svg{position:absolute;left:11px;width:15px;height:15px;opacity:.45;pointer-events:none}
+  .search input{
+    width:232px;height:36px;padding:0 58px 0 33px;border-radius:10px;
+    border:1px solid var(--line);background:rgba(255,255,255,.72);
+    font-size:13px;outline:none;transition:.18s;
+  }
+  .search input:focus{border-color:#B9AB96;background:#fff;box-shadow:0 0 0 3px rgba(194,96,63,.1)}
+  .search__count{position:absolute;right:10px;font-size:11px;color:var(--muted);pointer-events:none}
+  .btn{
+    height:36px;padding:0 13px;border-radius:10px;border:1px solid var(--line);
+    background:rgba(255,255,255,.72);font-size:12.5px;font-weight:600;
+    display:inline-flex;align-items:center;gap:7px;transition:.16s;white-space:nowrap;
+  }
+  .btn:hover{background:#fff;border-color:#C9BBA6;transform:translateY(-1px)}
+  .btn:active{transform:translateY(0)}
+  .btn svg{width:14px;height:14px;opacity:.65}
+  .btn--dark{background:var(--ink);border-color:var(--ink);color:#F8F4EC}
+  .btn--dark:hover{background:#2B3843;border-color:#2B3843}
+  .btn--icon{width:36px;padding:0;justify-content:center}
+
+  /* stage */
+  #stage{position:fixed;inset:var(--top,64px) 0 0 0;cursor:grab;touch-action:none}
+  #stage.is-dragging{cursor:grabbing}
+  #map{width:100%;height:100%;display:block}
+  .node{cursor:pointer;transition:transform .42s cubic-bezier(.22,.7,.24,1),opacity .25s}
+  .node:focus{outline:none}
+  .node .card{transition:filter .18s,stroke-width .18s}
+  .node:hover .card{filter:drop-shadow(0 4px 12px rgba(31,41,51,.13))}
+  .node.is-dim{opacity:.22}
+  .node.is-match .card{stroke-width:2.4}
+  .node.is-selected .card{stroke-width:2.4}
+  .link{fill:none;stroke-linecap:round;transition:opacity .25s}
+
+  /* zoom controls */
+  .zoomer{
+    position:fixed;right:20px;bottom:20px;z-index:20;display:flex;flex-direction:column;gap:6px;
+    background:rgba(255,253,249,.9);border:1px solid var(--line);border-radius:12px;
+    padding:6px;backdrop-filter:blur(8px);box-shadow:0 8px 24px rgba(31,41,51,.08);
+  }
+  .zoomer button{
+    width:34px;height:32px;border:0;background:transparent;border-radius:8px;
+    font-size:16px;font-weight:600;color:var(--ink-soft);display:grid;place-items:center;
+  }
+  .zoomer button:hover{background:rgba(31,41,51,.06)}
+  .zoomer__pct{font-size:10px;text-align:center;color:var(--muted);padding-bottom:2px;font-variant-numeric:tabular-nums}
+
+  /* legend */
+  .legend{
+    position:fixed;left:20px;bottom:20px;z-index:18;display:flex;flex-wrap:wrap;gap:6px 14px;
+    max-width:min(560px,60vw);padding:10px 14px;border-radius:12px;
+    background:rgba(255,253,249,.86);border:1px solid var(--line);backdrop-filter:blur(8px);
+    font-size:11.5px;color:var(--ink-soft);
+  }
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+
+  /* hint */
+  .hint{
+    position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:19;
+    padding:8px 15px;border-radius:999px;background:rgba(31,41,51,.9);color:#F6F2EA;
+    font-size:11.5px;letter-spacing:.01em;white-space:nowrap;pointer-events:none;
+    transition:opacity .5s;box-shadow:0 8px 24px rgba(31,41,51,.18);
+  }
+  .hint.is-hidden{opacity:0}
+
+  /* side panel */
+  .panel{
+    position:fixed;top:84px;right:20px;width:min(348px,calc(100vw - 40px));max-height:calc(100% - 124px);
+    z-index:25;overflow:auto;padding:22px 22px 20px;border-radius:16px;
+    background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);
+    transform:translateX(calc(100% + 32px));opacity:0;pointer-events:none;
+    transition:transform .38s cubic-bezier(.22,.7,.24,1),opacity .3s;
+  }
+  .panel.is-open{transform:none;opacity:1;pointer-events:auto}
+  .panel__close{
+    position:absolute;top:12px;right:12px;width:30px;height:30px;border-radius:8px;
+    border:0;background:transparent;font-size:18px;color:var(--muted);line-height:1;
+  }
+  .panel__close:hover{background:rgba(31,41,51,.06);color:var(--ink)}
+  .panel__kicker{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:7px;padding-right:26px}
+  .panel__title{font-size:19px;line-height:1.24;margin:0 0 10px;letter-spacing:-.015em;font-weight:700}
+  .panel__note{font-size:13.5px;line-height:1.58;color:var(--ink-soft);margin:0 0 16px}
+  .panel__label{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+  .chip{
+    border:1px solid var(--line);background:#fff;border-radius:999px;
+    padding:5px 10px;font-size:11.5px;color:var(--ink-soft);transition:.15s;text-align:left;
+  }
+  .chip:hover{border-color:#B9AB96;background:#FAF7F1}
+  .panel__src{font-size:11px;line-height:1.5;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+  .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+  .stat{min-width:0;border:1px solid var(--line);border-radius:11px;padding:10px 11px;background:#fff;overflow-wrap:anywhere}
+  .stat b{display:block;font-size:20px;line-height:1.1;letter-spacing:-.03em;color:var(--ink)}
+  .stat span{display:block;font-size:11px;line-height:1.4;color:var(--ink-soft);margin-top:4px}
+  .stat i{display:block;font-size:9.5px;line-height:1.35;color:var(--muted);margin-top:5px;font-style:normal}
+  .caveat{font-size:10.5px;line-height:1.5;color:var(--muted);margin:0 0 2px}
+
+  @media (max-width:1180px){
+    .search input{width:168px}
+    .btn{padding:0 10px}
+  }
+
+  /* mobile accordion */
+  .mobile{display:none}
+  @media (max-width:900px){
+    .topbar{height:auto;min-height:58px;flex-wrap:nowrap;padding:10px 14px;gap:10px;align-items:center}
+    .brand{flex:1 1 auto;min-width:0}
+    .brand b{font-size:13.5px;white-space:normal;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .brand span{display:none}
+    .tools{width:auto;flex:0 0 auto}
+    .search,#expandAll,#collapseAll{display:none!important}
+    .btn--dark{height:38px;padding:0 12px}
+    #stage{display:none}
+    .mobile{
+      display:block;position:fixed;inset:var(--top,96px) 0 0 0;z-index:5;
+      overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 14px 48px;
+      background:var(--bg);
+    }
+    .legend,.zoomer,.hint{display:none!important}
+    .panel{top:auto;bottom:0;right:0;left:0;width:auto;max-height:58vh;border-radius:18px 18px 0 0}
+  }
+
+  @media (max-width:900px){
+    .m-root{background:#1F2933;color:#F8F4EC;border-radius:16px;padding:18px 18px 16px;margin-bottom:10px}
+    .m-root h1{font-size:17px;line-height:1.25;margin:0 0 8px;letter-spacing:-.01em}
+    .m-root p{font-size:12.5px;line-height:1.55;color:rgba(248,244,236,.72);margin:0 0 12px}
+    .m-root .stats{grid-template-columns:1fr 1fr;gap:7px;margin:0}
+    .m-root .stat{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
+    .m-root .stat b{color:#F8F4EC;font-size:17px}
+    .m-root .stat span{color:rgba(248,244,236,.7);font-size:10px}
+    .m-root .stat i{color:rgba(248,244,236,.45);font-size:8.5px}
+
+    .m-item{border-radius:12px;background:#fff;border:1px solid var(--line);margin-bottom:8px;overflow:hidden}
+    .m-item>summary{
+      list-style:none;cursor:pointer;padding:13px 14px;display:flex;align-items:center;gap:9px;
+      font-size:13.5px;font-weight:600;color:var(--ink);line-height:1.35;
+    }
+    .m-item>summary::-webkit-details-marker{display:none}
+    .m-item>summary::after{content:'+';margin-left:auto;color:var(--muted);font-weight:600;font-size:15px;line-height:1}
+    .m-item[open]>summary::after{content:'−'}
+    .m-item>summary .m-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+    .m-item .m-note{font-size:12px;line-height:1.55;color:var(--ink-soft);padding:0 14px 12px;margin:0}
+    .m-group{margin:0 10px 8px;background:#FBF8F2;border-radius:10px;border:1px solid #EDE5D8}
+    .m-group>summary{padding:11px 12px;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer}
+    .m-group>summary::-webkit-details-marker{display:none}
+    .m-group>summary::after{content:'+';margin-left:auto;color:var(--muted);font-size:14px}
+    .m-group[open]>summary::after{content:'−'}
+    .m-group .m-note{font-size:11.5px;padding:0 12px 10px}
+    .m-leaf{padding:10px 12px;border-top:1px solid #EDE5D8}
+    .m-leaf b{display:block;font-size:12px;font-weight:600;margin-bottom:3px;color:var(--ink)}
+    .m-leaf span{font-size:11.5px;line-height:1.5;color:var(--ink-soft)}
+    .m-src{font-size:10px;color:var(--muted);line-height:1.45;padding:10px 14px 12px}
+  }
+  @media print{
+    .topbar,.panel,.zoomer,.legend,.hint{display:none!important}
+    #stage{position:static;inset:auto}
+    body{overflow:visible;background:#fff}
+  }
+  body.is-poster .topbar,
+  body.is-poster .panel,
+  body.is-poster .zoomer,
+  body.is-poster .hint{display:none!important}
+  body.is-poster #stage{inset:0}
+  body.is-poster .legend{left:32px;bottom:26px;font-size:12.5px;padding:12px 16px}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <b>Профессиональные стрессовые нагрузки педагогов</b>
+    <span>интерактивная интеллект-карта · причины → механизм → последствия → решения</span>
+  </div>
+  <div class="tools">
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Найти узел…" autocomplete="off" aria-label="Поиск по карте">
+      <span class="search__count" id="searchCount"></span>
+    </label>
+    <button class="btn" id="expandAll" title="Раскрыть все ветви">Раскрыть</button>
+    <button class="btn" id="collapseAll" title="Свернуть до обзора">Обзор</button>
+    <button class="btn btn--dark" id="exportPng">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      PNG
+    </button>
+  </div>
+</header>
+
+<main id="stage">
+  <svg id="map" role="img" aria-label="Интеллект-карта: стрессовые нагрузки педагогов и их последствия">
+    <defs>
+      <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+        <circle cx="1.4" cy="1.4" r="1.4" fill="#D9D0C1" opacity=".55"/>
+      </pattern>
+      <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F2933" flood-opacity=".08"/>
+      </filter>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#dots)"/>
+    <g id="viewport">
+      <g id="links"></g>
+      <g id="nodes"></g>
+    </g>
+  </svg>
+</main>
+
+<div class="mobile" id="mobile"></div>
+
+<aside class="panel" id="panel" aria-live="polite">
+  <button class="panel__close" id="panelClose" aria-label="Закрыть">×</button>
+  <div class="panel__kicker" id="panelKicker"></div>
+  <h2 class="panel__title" id="panelTitle"></h2>
+  <p class="panel__note" id="panelNote"></p>
+  <div class="panel__body" id="panelBody"></div>
+  <div class="panel__src" id="panelSrc"></div>
+</aside>
+
+<div class="zoomer" aria-label="Масштаб">
+  <button id="zoomIn" aria-label="Приблизить">+</button>
+  <div class="zoomer__pct" id="zoomPct">100%</div>
+  <button id="zoomOut" aria-label="Отдалить">−</button>
+  <button id="fit" aria-label="Показать всю карту" title="Показать всю карту">⤢</button>
+</div>
+
+<div class="legend" id="legend"></div>
+<div class="hint" id="hint">Клик — раскрыть ветвь · колесо — масштаб · перетаскивание — сдвиг</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
